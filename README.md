@@ -2,8 +2,6 @@
 
 A production-grade, modular **Event Registration System** backend built with **Django 5.2**, **Django REST Framework**, **Simple JWT**, **drf-spectacular (OpenAPI/Swagger)**, and **PostgreSQL** (with SQLite as the default for zero-friction local development).
 
-
-
 ---
 
 ## 1. Project Overview
@@ -32,12 +30,12 @@ Basic event registration implementations commonly suffer from:
 - **JWT Authentication & Security**: Register, login (with email), refresh token rotation with blacklisting, and authenticated profile retrieval.
 - **Role-Based Access Control (RBAC)**: Strict enforcement for `USER`, `ORGANIZER`, and `ADMIN` roles; mass-assignment protection prevents self-assigning privileged roles on registration.
 - **Event Discovery & Management**: Paginated event listings with filtering (`category`, `location`, `date`, `date_from`, `date_to`, `status`), title search (`search`), and date/title sorting (`ordering`).
-- **Soft Cancellation & History Preservation**: Removing published events or events with registrations transitions them to `CANCELLED` rather than deleting records. Empty `DRAFT` events can be removed cleanly; `COMPLETED` events are protected (`409 Conflict`).
+- **Soft Cancellation & Lifecycle Guards**: Removing published events or events with registrations transitions them to `CANCELLED` rather than deleting records (re-deleting returns an idempotent `"This event is already cancelled."`). Empty `DRAFT` events can be removed cleanly; `COMPLETED` events cannot be deleted (`409 Conflict`) or reopened, and `PUBLISHED` events with confirmed registrations cannot revert to `DRAFT`.
 - **Atomic Registration & Cancellation**: Service-layer transactions with row-level locking (`SELECT ... FOR UPDATE` on PostgreSQL; immediate write-lock serialization on SQLite) prevent overbooking.
 - **Partial Unique Database Constraint**: Guarantees at most one `CONFIRMED` registration per `(user, event)` at the database level while permitting multiple `CANCELLED` history rows and re-registration.
 - **Structured Error Handling**: Consistent `{ "success": false, "error": { "code", "message", "details" } }` JSON error payloads with accurate HTTP status codes (`400`, `401`, `403`, `404`, `409`, `429`).
 - **Rate Limiting (Throttling)**: Global anonymous/user throttles plus dedicated `auth` and `registration` scopes.
-- **Django Admin Console**: Organizer-scoped event and registration oversight, colored role/status pills, live occupancy progress bars, bulk actions, search, and filters.
+- **Django Admin Console**: Organizer-scoped event and registration oversight, scoped user search/autocomplete for non-admin staff, colored role/status pills, live occupancy progress bars, bulk actions, search, and filters.
 - **Interactive API Docs & CI**: OpenAPI 3 schema (`/api/schema/`), Swagger UI (`/api/docs/`), ReDoc (`/api/redoc/`), and GitHub Actions CI workflow (`.github/workflows/ci.yml`).
 
 ## 5. Technology Stack
@@ -140,7 +138,7 @@ erDiagram
         datetime start_datetime
         datetime end_datetime
         datetime registration_deadline
-        int capacity "CHECK >= 0"
+        int capacity "CHECK >= 1"
         uuid organizer_id FK
         string status "DRAFT | PUBLISHED | CANCELLED | COMPLETED"
         datetime created_at
@@ -166,7 +164,7 @@ erDiagram
 - `events`:
   - `chk_event_end_after_start`: `end_datetime > start_datetime`
   - `chk_event_deadline_lte_start`: `registration_deadline <= start_datetime`
-  - `chk_event_capacity_non_negative`: `capacity >= 0`
+  - `chk_event_capacity_positive`: `capacity >= 1`
   - Composite indexes on `(status, start_datetime)`, `(category, status)`, `(location, status)`, `(organizer, status)`.
 - `registrations`:
   - `unique_active_user_event_registration`: **Conditional unique constraint** on `(user, event)` WHERE `status = 'CONFIRMED'`.
@@ -218,8 +216,8 @@ erDiagram
 | Method | Endpoint | Auth | Description |
 | --- | --- | --- | --- |
 | `POST` | `/api/events/{id}/register/` | Bearer | Atomically register for an event |
-| `GET` | `/api/registrations/my/` | Bearer | List authenticated user's registrations (`?status=`) |
-| `GET` | `/api/registrations/{id}/` | Owner / Admin | View registration details |
+| `GET` | `/api/registrations/my/` | Bearer | List authenticated user's registrations (`?status=`); includes `is_event_cancelled` |
+| `GET` | `/api/registrations/{id}/` | Owner / Admin | View registration details (includes `is_event_cancelled` flag) |
 | `DELETE` | `/api/registrations/{id}/cancel/` | Owner / Admin | Cancel registration & release seat (preserves history) |
 
 ## 9. Authentication Instructions
@@ -330,7 +328,7 @@ With `.env` configured (or `DJANGO_DEBUG=True` set in the shell), run:
 python manage.py test --verbosity=2
 ```
 
-All **49 automated tests** cover authentication, token rotation/blacklisting, deactivated-user JWT rejection, oversized-password DoS guards, role escalation prevention, admin action permissions, event filtering/searching/sorting, ownership permissions, capacity enforcement (API & model `clean()`), duplicate prevention, cancellation & re-registration history, soft-cancellation & completed-event protection, landing portal & DB health check, OpenAPI schema/docs, security headers/CORS, and **multi-threaded concurrent registration overbooking prevention**.
+All **54 automated tests** cover authentication, token rotation/blacklisting, deactivated-user JWT rejection, oversized-password DoS guards, role escalation prevention, admin action permissions, scoped admin autocomplete, the Admin Add Event page, event filtering/searching/sorting, ownership permissions, lifecycle status guards, capacity enforcement (API, model `clean()`, and DB constraint), duplicate prevention, cancellation & re-registration history, `is_event_cancelled`, soft-cancellation & idempotent re-delete messaging, completed-event protection, landing portal & DB health check, OpenAPI schema/docs (pinned ReDoc v2.5.4 & Swagger UI v5), security headers/CORS, and **multi-threaded concurrent registration overbooking prevention**.
 
 ## 15. API Documentation URL
 
