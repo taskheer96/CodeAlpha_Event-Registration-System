@@ -26,11 +26,11 @@ Basic event registration implementations commonly suffer from:
 
 ## 4. Features
 
-- **Humane API Landing Portal (`/`)**: Clean, responsive portal with dark/light mode support, live upcoming published events, seat availability pills, and direct links to Swagger UI, ReDoc, Admin Console, and Health Check (returns JSON index when `Accept: application/json`).
+- **API Landing Portal (`/`)**: Clean, responsive portal with dark/light mode support, live upcoming published events, seat availability pills, and direct links to Swagger UI, ReDoc, Admin Console, and Health Check (returns JSON index when `Accept: application/json`).
 - **JWT Authentication & Security**: Register, login (with email), refresh token rotation with blacklisting, and authenticated profile retrieval.
 - **Role-Based Access Control (RBAC)**: Strict enforcement for `USER`, `ORGANIZER`, and `ADMIN` roles; mass-assignment protection prevents self-assigning privileged roles on registration.
 - **Event Discovery & Management**: Paginated event listings with filtering (`category`, `location`, `date`, `date_from`, `date_to`, `status`), title search (`search`), and date/title sorting (`ordering`).
-- **Soft Cancellation & Lifecycle Guards**: Removing published events or events with registrations transitions them to `CANCELLED` rather than deleting records (re-deleting returns an idempotent `"This event is already cancelled."`). Empty `DRAFT` events can be removed cleanly; `COMPLETED` events cannot be deleted (`409 Conflict`) or reopened, and `PUBLISHED` events with confirmed registrations cannot revert to `DRAFT`.
+- **Soft Cancellation & Lifecycle Guards**: Removing published events or events with registrations transitions them to `CANCELLED` rather than deleting records (re-deleting an already-cancelled event is idempotent). Empty `DRAFT` events can be removed cleanly; `COMPLETED` events cannot be deleted (`409 Conflict`) or reopened, and `PUBLISHED` events with confirmed registrations cannot revert to `DRAFT`.
 - **Atomic Registration & Cancellation**: Service-layer transactions with row-level locking (`SELECT ... FOR UPDATE` on PostgreSQL; immediate write-lock serialization on SQLite) prevent overbooking.
 - **Partial Unique Database Constraint**: Guarantees at most one `CONFIRMED` registration per `(user, event)` at the database level while permitting multiple `CANCELLED` history rows and re-registration.
 - **Structured Error Handling**: Consistent `{ "success": false, "error": { "code", "message", "details" } }` JSON error payloads with accurate HTTP status codes (`400`, `401`, `403`, `404`, `409`, `429`).
@@ -64,7 +64,7 @@ CodeAlpha_Event-Registration-System/
 ├── config/
 │   ├── settings.py          # Env config, DATABASE_URL / PostgreSQL / SQLite, logging, JWT
 │   ├── urls.py              # Root routes, portal, health check, Swagger/ReDoc
-│   ├── views.py             # Humane landing portal & DB-aware health check
+│   ├── views.py             # API landing portal & DB-aware health check
 │   ├── exceptions.py        # Uniform structured JSON exception handler
 │   ├── pagination.py        # Bounded page-number pagination
 │   ├── asgi.py
@@ -216,8 +216,8 @@ erDiagram
 | Method | Endpoint | Auth | Description |
 | --- | --- | --- | --- |
 | `POST` | `/api/events/{id}/register/` | Bearer | Atomically register for an event |
-| `GET` | `/api/registrations/my/` | Bearer | List authenticated user's registrations (`?status=`); includes `is_event_cancelled` |
-| `GET` | `/api/registrations/{id}/` | Owner / Admin | View registration details (includes `is_event_cancelled` flag) |
+| `GET` | `/api/registrations/my/` | Bearer | List authenticated user's registrations (`?status=`, includes `is_event_cancelled`) |
+| `GET` | `/api/registrations/{id}/` | Owner / Admin | View registration details (includes `is_event_cancelled`) |
 | `DELETE` | `/api/registrations/{id}/cancel/` | Owner / Admin | Cancel registration & release seat (preserves history) |
 
 ## 9. Authentication Instructions
@@ -328,7 +328,7 @@ With `.env` configured (or `DJANGO_DEBUG=True` set in the shell), run:
 python manage.py test --verbosity=2
 ```
 
-All **54 automated tests** cover authentication, token rotation/blacklisting, deactivated-user JWT rejection, oversized-password DoS guards, role escalation prevention, admin action permissions, scoped admin autocomplete, the Admin Add Event page, event filtering/searching/sorting, ownership permissions, lifecycle status guards, capacity enforcement (API, model `clean()`, and DB constraint), duplicate prevention, cancellation & re-registration history, `is_event_cancelled`, soft-cancellation & idempotent re-delete messaging, completed-event protection, landing portal & DB health check, OpenAPI schema/docs (pinned ReDoc v2.5.4 & Swagger UI v5), security headers/CORS, and **multi-threaded concurrent registration overbooking prevention**.
+All **54 automated tests** cover authentication, token rotation/blacklisting, deactivated-user JWT rejection, oversized-password DoS guards, role escalation prevention, admin action & autocomplete scoping, the Admin Add Event form, event filtering/searching/sorting, ownership permissions, lifecycle transition guards, capacity enforcement (API, DB constraint, & model `clean()`), duplicate prevention, cancellation & re-registration history (`is_event_cancelled`), soft-cancellation & already-cancelled/completed-event protection, landing portal & DB health check, OpenAPI schema/docs (pinned ReDoc v2.5.4), security headers/CORS, and **multi-threaded concurrent registration overbooking prevention**.
 
 ## 15. API Documentation URL
 
