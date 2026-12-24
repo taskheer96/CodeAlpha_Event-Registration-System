@@ -1,6 +1,6 @@
 # Event Registration System API
 
-A production-grade, modular **Event Registration System** backend built with **Django 5.2**, **Django REST Framework**, **Simple JWT**, **drf-spectacular (OpenAPI/Swagger)**, and **PostgreSQL** (with an automatic SQLite fallback for zero-friction local development).
+A production-grade, modular **Event Registration System** backend built with **Django 5.2**, **Django REST Framework**, **Simple JWT**, **drf-spectacular (OpenAPI/Swagger)**, and **PostgreSQL** (with SQLite as the default for zero-friction local development).
 
 Developed for the **CodeAlpha Backend Development Internship — Task 2**.
 
@@ -60,7 +60,7 @@ Basic event registration implementations commonly suffer from:
 The codebase separates configuration, domain apps, permissions, serializers, and transactional services:
 
 ```text
-CodeAlpha_Event Registration System/
+CodeAlpha_Event-Registration-System/
 ├── .github/workflows/
 │   └── ci.yml               # GitHub Actions CI (check, migrations, OpenAPI, tests)
 ├── config/
@@ -239,24 +239,41 @@ python manage.py shell -c "from accounts.models import User; u = User.objects.ge
 
 ## 10. Installation & Setup
 
+### Prerequisites
+- **Python 3.10+** (developed & tested on **Python 3.13**; use `python3` instead of `python` on Linux/macOS if needed)
+- **Git**
+- *(Optional)* **PostgreSQL 14+** (if not using the default SQLite local database)
+
 ```bash
-# 1. Create and activate virtual environment
+# 1. Clone the repository and enter the project directory
+git clone https://github.com/taskheer96/CodeAlpha_Event-Registration-System.git
+cd CodeAlpha_Event-Registration-System
+
+# 2. Create and activate a virtual environment
 python -m venv .venv
 
 # Windows (PowerShell)
 .\.venv\Scripts\Activate.ps1
+# If PowerShell blocks script activation, run commands directly with:
+# .\.venv\Scripts\python.exe manage.py <command>
+
 # Linux / macOS
 # source .venv/bin/activate
 
-# 2. Install dependencies
+# 3. Install dependencies
 pip install -r requirements.txt
 
-# 3. Configure environment variables
+# 4. Create your local .env file from the template (required!)
 # Windows (PowerShell)
 Copy-Item .env.example .env
 # Linux / macOS
 # cp .env.example .env
 ```
+
+> **Important:** Because `DJANGO_DEBUG` defaults to `False` (fail-closed security), Django commands (`migrate`, `runserver`, `test`) **require** a `.env` file copied from `.env.example` (or setting `DJANGO_DEBUG=True` in your environment). For production, generate a strong random `DJANGO_SECRET_KEY`:
+> ```bash
+> python -c "import secrets; print(secrets.token_urlsafe(50))"
+> ```
 
 ## 11. Environment Configuration
 
@@ -275,13 +292,23 @@ Key variables in `.env`:
 | `JWT_ACCESS_TOKEN_LIFETIME_MINUTES` | Access token TTL | `30` |
 | `JWT_REFRESH_TOKEN_LIFETIME_DAYS` | Refresh token TTL | `7` |
 
+### Switching from SQLite to PostgreSQL
+1. Create a PostgreSQL database (e.g., `event_registration_db`).
+2. In `.env`, set either:
+   - `DATABASE_URL=postgresql://<user>:<password>@<host>:5432/event_registration_db?sslmode=require`, **or**
+   - `DB_ENGINE=postgresql` along with `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`.
+3. Run `python manage.py migrate`.
+
 ## 12. Migration Instructions
+
+Ensure `.env` is in place first (see Section 10), then run:
 
 ```bash
 python manage.py migrate
 python manage.py createsuperuser
 
-# Optional: load idempotent sample organizer, attendee, and upcoming events
+# Optional (local demo only — do NOT run in production):
+# Loads sample organizer, attendee, and upcoming events; prints demo credentials to stdout.
 python manage.py seed_demo
 ```
 
@@ -297,11 +324,13 @@ python manage.py runserver
 
 ## 14. Testing Instructions
 
+With `.env` configured (or `DJANGO_DEBUG=True` set in the shell), run:
+
 ```bash
 python manage.py test --verbosity=2
 ```
 
-Tests cover authentication, token rotation/blacklisting, role escalation prevention, event filtering/searching/sorting, ownership permissions, capacity enforcement, duplicate prevention, cancellation & re-registration history, soft-cancellation on delete, OpenAPI endpoints, and **multi-threaded concurrent registration overbooking prevention**.
+All **49 automated tests** cover authentication, token rotation/blacklisting, deactivated-user JWT rejection, oversized-password DoS guards, role escalation prevention, admin action permissions, event filtering/searching/sorting, ownership permissions, capacity enforcement (API & model `clean()`), duplicate prevention, cancellation & re-registration history, soft-cancellation & completed-event protection, landing portal & DB health check, OpenAPI schema/docs, security headers/CORS, and **multi-threaded concurrent registration overbooking prevention**.
 
 ## 15. API Documentation URL
 
@@ -310,6 +339,8 @@ Tests cover authentication, token rotation/blacklisting, role escalation prevent
 - **OpenAPI Schema**: `http://127.0.0.1:8000/api/schema/`
 
 ## 16. Example API Workflows
+
+> **Note:** The multi-line `curl` examples below use bash/zsh `\` line continuations. On Windows PowerShell, use `curl.exe` on a single line or replace `\` with backticks (`` ` ``) — or test directly in **Swagger UI** (`/api/docs/`).
 
 ### Register & Login
 ```bash
@@ -356,3 +387,7 @@ curl -X DELETE http://127.0.0.1:8000/api/registrations/<REG_UUID>/cancel/ \
 - Waitlist queue with automatic seat promotion on cancellation.
 - Docker / `docker-compose.yml` setup bundling Django, Gunicorn, and PostgreSQL.
 - Event banner image uploads with strict MIME/size validation.
+
+## 18. License
+
+Released under the [MIT License](LICENSE).
