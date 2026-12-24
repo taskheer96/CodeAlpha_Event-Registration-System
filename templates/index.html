@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Event Registration System — API Portal</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --surface-muted: #f0f2f7;
+      --text: #161b26;
+      --text-muted: #5a6475;
+      --border: #e2e6ef;
+      --accent: #2563eb;
+      --accent-soft: #e8f0ff;
+      --success: #0f766e;
+      --success-bg: #e6f7f5;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+      --radius: 14px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0c111d;
+        --surface: #131a2a;
+        --surface-muted: #1b2438;
+        --text: #f1f5f9;
+        --text-muted: #94a3b8;
+        --border: #243047;
+        --accent: #60a5fa;
+        --accent-soft: rgba(96, 165, 250, 0.14);
+        --success: #5eead4;
+        --success-bg: rgba(20, 184, 166, 0.14);
+        --warn: #fbbf24;
+        --warn-bg: rgba(245, 158, 11, 0.14);
+        --danger: #f87171;
+        --danger-bg: rgba(239, 68, 68, 0.14);
+        --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 40px 24px 64px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 36px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 1.125rem;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 1rem;
+      font-weight: 800;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--success-bg);
+      color: var(--success);
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px;
+      box-shadow: var(--shadow);
+      margin-bottom: 28px;
+    }
+
+    .hero h1 {
+      margin: 0 0 12px;
+      font-size: clamp(1.75rem, 3.2vw, 2.4rem);
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+    }
+
+    .hero p {
+      margin: 0 0 24px;
+      max-width: 660px;
+      color: var(--text-muted);
+      font-size: 1.04rem;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.94rem;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-top: 26px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+    }
+
+    .stat strong {
+      display: block;
+      font-size: 1.5rem;
+      letter-spacing: -0.02em;
+    }
+
+    .stat span {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    h2 {
+      font-size: 1.2rem;
+      margin: 32px 0 14px;
+      letter-spacing: -0.015em;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      text-decoration: none;
+      color: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      box-shadow: var(--shadow);
+    }
+
+    .card-tag {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+    }
+
+    .card h3 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .event-meta {
+      color: var(--text-muted);
+      font-size: 0.86rem;
+      margin-top: auto;
+      padding-top: 8px;
+    }
+
+    .seat-pill {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--success-bg);
+      color: var(--success);
+      width: fit-content;
+    }
+
+    .seat-pill.low { background: var(--warn-bg); color: var(--warn); }
+    .seat-pill.full { background: var(--danger-bg); color: var(--danger); }
+
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      color: var(--text-muted);
+    }
+
+    .empty-state code, .steps code {
+      background: var(--surface-muted);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.86rem;
+      color: var(--text);
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+
+    .step-num {
+      display: inline-grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .step h4 { margin: 0 0 6px; font-size: 0.96rem; }
+    .step p { margin: 0; color: var(--text-muted); font-size: 0.88rem; }
+
+    footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.86rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <span class="brand-mark">ER</span>
+        <span>Event Registration System</span>
+      </div>
+      <a class="status-pill" href="/api/health/">
+        <span class="status-dot"></span>
+        API Online &middot; v1.0.0
+      </a>
+    </header>
+
+    <section class="hero">
+      <h1>Reliable event discovery and seat booking, without double-bookings.</h1>
+      <p>
+        Explore published events, authenticate securely with JWT tokens, and reserve or cancel
+        seats with atomic database transactions and full registration history.
+        Built with Django, Django REST Framework, and PostgreSQL.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="/api/docs/">Open Swagger UI</a>
+        <a class="btn" href="/api/redoc/">Read ReDoc</a>
+        <a class="btn" href="/admin/">Admin Console</a>
+        <a class="btn" href="/api/events/">Browse Events JSON</a>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat">
+          <strong>{{ published_count }}</strong>
+          <span>Published events</span>
+        </div>
+        <div class="stat">
+          <strong>{{ confirmed_total }}</strong>
+          <span>Confirmed registrations</span>
+        </div>
+        <div class="stat">
+          <strong>JWT + RBAC</strong>
+          <span>User, Organizer &amp; Admin roles</span>
+        </div>
+      </div>
+    </section>
+
+    <h2>Quick Links</h2>
+    <div class="grid">
+      <a class="card" href="/api/docs/">
+        <span class="card-tag">Interactive Docs</span>
+        <h3>Swagger UI</h3>
+        <p>Try every endpoint right in your browser with Bearer JWT authorization.</p>
+      </a>
+      <a class="card" href="/api/redoc/">
+        <span class="card-tag">Reference</span>
+        <h3>ReDoc Documentation</h3>
+        <p>Clean, readable reference for all request schemas, responses, and error codes.</p>
+      </a>
+      <a class="card" href="/admin/">
+        <span class="card-tag">Operations</span>
+        <h3>Django Admin</h3>
+        <p>Manage users, promote organizers, monitor capacity bars, and filter registrations.</p>
+      </a>
+      <a class="card" href="/api/schema/">
+        <span class="card-tag">Specification</span>
+        <h3>OpenAPI 3.0 Schema</h3>
+        <p>Machine-readable schema for Postman, Insomnia, or SDK code generation.</p>
+      </a>
+    </div>
+
+    <h2>Upcoming Published Events</h2>
+    {% if upcoming_events %}
+      <div class="grid">
+        {% for event in upcoming_events %}
+          <a class="card" href="/api/events/{{ event.id }}/">
+            <span class="card-tag">{{ event.category }}</span>
+            <h3>{{ event.title }}</h3>
+            <p>{{ event.venue }}, {{ event.location }}</p>
+            <div class="event-meta">
+              {{ event.start_datetime|date:"M j, Y · H:i" }} UTC
+              <br />
+              {% if event.is_full %}
+                <span class="seat-pill full">Sold out</span>
+              {% elif event.available_seats <= 5 %}
+                <span class="seat-pill low">{{ event.available_seats }} of {{ event.capacity }} seats left</span>
+              {% else %}
+                <span class="seat-pill">{{ event.available_seats }} of {{ event.capacity }} seats left</span>
+              {% endif %}
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        No upcoming published events yet. Sign in to <a href="/admin/">Django Admin</a> to publish
+        your first event, or run <code>python manage.py seed_demo</code> to load sample events.
+      </div>
+    {% endif %}
+
+    <h2>How to Get Started</h2>
+    <div class="steps">
+      <div class="step">
+        <span class="step-num">1</span>
+        <h4>Create an Account</h4>
+        <p>Send a <code>POST</code> request to <code>/api/auth/register/</code> with your details.</p>
+      </div>
+      <div class="step">
+        <span class="step-num">2</span>
+        <h4>Sign In for a JWT</h4>
+        <p>Call <code>/api/auth/login/</code> and pass <code>Bearer &lt;access&gt;</code> in Swagger UI.</p>
+      </div>
+      <div class="step">
+        <span class="step-num">3</span>
+        <h4>Reserve or Cancel</h4>
+        <p>Use <code>POST /api/events/{id}/register/</code> and manage seats under <code>/api/registrations/my/</code>.</p>
+      </div>
+    </div>
+
+    <footer>
+      <span>Event Registration System &middot; CodeAlpha Backend Internship (Task 2)</span>
+      <span><a href="/api/health/" style="color: inherit;">Health Check</a></span>
+    </footer>
+  </div>
+</body>
+</html>
