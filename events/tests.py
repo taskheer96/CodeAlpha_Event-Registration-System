@@ -247,6 +247,8 @@ class EventAPITests(APITestCase):
 
         redoc_res = self.client.get(reverse("redoc"))
         self.assertEqual(redoc_res.status_code, status.HTTP_200_OK)
+        self.assertContains(redoc_res, "redoc@2.5.4/bundles/redoc.standalone.js")
+        self.assertNotContains(redoc_res, "redoc@latest")
 
     def test_delete_completed_event_returns_409(self):
         completed_event = Event.objects.create(

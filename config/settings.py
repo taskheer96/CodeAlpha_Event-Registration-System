@@ -305,6 +305,10 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "SCHEMA_PATH_PREFIX": r"/api/",
+    # Pin ReDoc v2.x (ReDoc v3+ @latest ships an ES module using import.meta,
+    # which renders a blank white screen in classic <script> tags).
+    "REDOC_DIST": "https://cdn.jsdelivr.net/npm/redoc@2.5.4",
+    "SWAGGER_UI_DIST": "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5",
     "ENUM_NAME_OVERRIDES": {
         "EventStatusEnum": "events.models.Event.Status",
         "RegistrationStatusEnum": "registrations.models.Registration.Status",
