@@ -33,10 +33,11 @@ class RegistrationEventSummarySerializer(serializers.ModelSerializer):
 
 
 class RegistrationSerializer(serializers.ModelSerializer):
-    """Full registration representation including user and event summaries."""
+    """Full registration representation including user, event summary, and cancellation flag."""
 
     user = UserSummarySerializer(read_only=True)
     event = RegistrationEventSummarySerializer(read_only=True)
+    is_event_cancelled = serializers.SerializerMethodField()
 
     class Meta:
         model = Registration
@@ -45,7 +46,11 @@ class RegistrationSerializer(serializers.ModelSerializer):
             "user",
             "event",
             "status",
+            "is_event_cancelled",
             "registration_date",
             "updated_at",
         )
         read_only_fields = fields
+
+    def get_is_event_cancelled(self, obj) -> bool:
+        return obj.event.status == Event.Status.CANCELLED

@@ -61,8 +61,8 @@ class Event(models.Model):
                 name="chk_event_deadline_lte_start",
             ),
             models.CheckConstraint(
-                condition=Q(capacity__gte=0),
-                name="chk_event_capacity_non_negative",
+                condition=Q(capacity__gte=1),
+                name="chk_event_capacity_positive",
             ),
         ]
 
@@ -99,6 +99,8 @@ class Event(models.Model):
 
     @property
     def confirmed_registrations_count(self) -> int:
+        if self.pk is None or self._state.adding:
+            return 0
         annotated = getattr(self, "_confirmed_registrations", None)
         if annotated is not None:
             return annotated
@@ -108,6 +110,8 @@ class Event(models.Model):
 
     @property
     def available_seats(self) -> int:
+        if self.capacity is None:
+            return 0
         return max(0, self.capacity - self.confirmed_registrations_count)
 
     @property

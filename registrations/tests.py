@@ -212,6 +212,22 @@ class RegistrationAPITests(APITestCase):
         admin_res = self.client.get(detail_url)
         self.assertEqual(admin_res.status_code, status.HTTP_200_OK)
 
+    def test_registration_reports_is_event_cancelled(self):
+        self.client.force_authenticate(user=self.user1)
+        reg_res = self.client.post(self._register_url(self.event.pk))
+        reg_id = reg_res.data["data"]["id"]
+        self.assertFalse(reg_res.data["data"]["is_event_cancelled"])
+
+        self.event.status = Event.Status.CANCELLED
+        self.event.save(update_fields=["status"])
+
+        detail_res = self.client.get(
+            reverse("registrations:registration-detail", kwargs={"pk": reg_id})
+        )
+        self.assertEqual(detail_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail_res.data["status"], Registration.Status.CONFIRMED)
+        self.assertTrue(detail_res.data["is_event_cancelled"])
+
 
 class ConcurrentRegistrationTests(TransactionTestCase):
     """Verify atomic locking prevents overbooking under simultaneous requests."""

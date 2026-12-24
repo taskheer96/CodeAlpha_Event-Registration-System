@@ -335,3 +335,55 @@ class EventAPITests(APITestCase):
         res = self.client.get(reverse("api-health"))
         self.assertEqual(res.headers.get("X-Content-Type-Options"), "nosniff")
         self.assertEqual(res.headers.get("X-Frame-Options"), "DENY")
+
+    def test_admin_add_event_page_renders_without_error(self):
+        self.client.force_login(self.admin_user)
+        res = self.client.get("/admin/events/event/add/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertContains(res, "Add event")
+
+    def test_event_status_transition_guards(self):
+        # Completed event cannot be reopened to PUBLISHED
+        completed = Event.objects.create(
+            title="Finished Conference",
+            description="Already finished.",
+            category="Tech",
+            venue="Hall Z",
+            location="Delhi",
+            start_datetime=self.now - timedelta(days=2),
+            end_datetime=self.now - timedelta(days=1),
+            registration_deadline=self.now - timedelta(days=3),
+            capacity=20,
+            organizer=self.organizer,
+            status=Event.Status.COMPLETED,
+        )
+        self.client.force_authenticate(user=self.organizer)
+        reopen_res = self.client.patch(
+            reverse("events:event-detail", kwargs={"pk": completed.pk}),
+            {"status": Event.Status.PUBLISHED},
+            format="json",
+        )
+        self.assertEqual(reopen_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Published event with confirmed registrations cannot revert to DRAFT
+        Registration.objects.create(
+            user=self.regular_user,
+            event=self.published_event,
+            status=Registration.Status.CONFIRMED,
+        )
+        revert_res = self.client.patch(
+            reverse("events:event-detail", kwargs={"pk": self.published_event.pk}),
+            {"status": Event.Status.DRAFT},
+            format="json",
+        )
+        self.assertEqual(revert_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_delete_already_cancelled_event_returns_clear_message(self):
+        self.published_event.status = Event.Status.CANCELLED
+        self.published_event.save(update_fields=["status"])
+        self.client.force_authenticate(user=self.organizer)
+        res = self.client.delete(
+            reverse("events:event-detail", kwargs={"pk": self.published_event.pk})
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["message"], "This event is already cancelled.")

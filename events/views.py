@@ -183,14 +183,19 @@ class EventViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        deleted, event = cancel_or_delete_event(event=instance)
+        deleted, already_cancelled, event = cancel_or_delete_event(event=instance)
         if deleted:
             return Response(status=status.HTTP_204_NO_CONTENT)
         hydrated = annotated_events_queryset().get(pk=event.pk)
+        message = (
+            "This event is already cancelled."
+            if already_cancelled
+            else "Event cancelled to preserve registration history."
+        )
         return Response(
             {
                 "success": True,
-                "message": "Event cancelled to preserve registration history.",
+                "message": message,
                 "data": EventDetailSerializer(hydrated).data,
             },
             status=status.HTTP_200_OK,

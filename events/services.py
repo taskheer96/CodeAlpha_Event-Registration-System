@@ -40,22 +40,41 @@ def create_event(*, organizer, validated_data: dict) -> Event:
 @transaction.atomic
 def update_event(*, event: Event, validated_data: dict) -> Event:
     """
-    Update an event atomically while guarding capacity against concurrent
-    registrations using row-level locking where supported.
+    Update an event atomically while guarding capacity and status transitions
+    against concurrent registrations using row-level locking where supported.
     """
     locked_event = Event.objects.select_for_update().get(pk=event.pk)
+    confirmed_count = locked_event.registrations.filter(
+        status=Registration.Status.CONFIRMED
+    ).count()
 
     new_capacity = validated_data.get("capacity")
-    if new_capacity is not None:
-        confirmed_count = locked_event.registrations.filter(
-            status=Registration.Status.CONFIRMED
-        ).count()
-        if new_capacity < confirmed_count:
+    if new_capacity is not None and new_capacity < confirmed_count:
+        raise ValidationError(
+            {
+                "capacity": (
+                    f"Capacity cannot be reduced below the current confirmed "
+                    f"registration count ({confirmed_count})."
+                )
+            }
+        )
+
+    new_status = validated_data.get("status")
+    if new_status is not None:
+        if locked_event.status == Event.Status.COMPLETED and new_status != Event.Status.COMPLETED:
+            raise ValidationError(
+                {"status": "Completed events cannot be reopened or changed to another status."}
+            )
+        if (
+            locked_event.status == Event.Status.PUBLISHED
+            and new_status == Event.Status.DRAFT
+            and confirmed_count > 0
+        ):
             raise ValidationError(
                 {
-                    "capacity": (
-                        f"Capacity cannot be reduced below the current confirmed "
-                        f"registration count ({confirmed_count})."
+                    "status": (
+                        "Published events with confirmed registrations cannot be reverted "
+                        "to draft. Cancel the event instead."
                     )
                 }
             )
@@ -69,14 +88,15 @@ def update_event(*, event: Event, validated_data: dict) -> Event:
 
 
 @transaction.atomic
-def cancel_or_delete_event(*, event: Event) -> tuple[bool, Event | None]:
+def cancel_or_delete_event(*, event: Event) -> tuple[bool, bool, Event | None]:
     """
     Preserve registration history when removing an event.
 
     Returns:
-        (deleted, event):
-        - (True, None) if the event was an empty DRAFT and safely deleted.
-        - (False, locked_event) if the event was soft-cancelled (status -> CANCELLED).
+        (deleted, already_cancelled, event):
+        - (True, False, None) if the event was an empty DRAFT and safely deleted.
+        - (False, True, locked_event) if the event was already CANCELLED.
+        - (False, False, locked_event) if the event was soft-cancelled now.
     """
     locked_event = Event.objects.select_for_update().get(pk=event.pk)
 
@@ -86,10 +106,11 @@ def cancel_or_delete_event(*, event: Event) -> tuple[bool, Event | None]:
     has_registrations = locked_event.registrations.exists()
     if locked_event.status == Event.Status.DRAFT and not has_registrations:
         locked_event.delete()
-        return True, None
+        return True, False, None
 
-    if locked_event.status != Event.Status.CANCELLED:
-        locked_event.status = Event.Status.CANCELLED
-        locked_event.save(update_fields=["status", "updated_at"])
+    if locked_event.status == Event.Status.CANCELLED:
+        return False, True, locked_event
 
-    return False, locked_event
+    locked_event.status = Event.Status.CANCELLED
+    locked_event.save(update_fields=["status", "updated_at"])
+    return False, False, locked_event

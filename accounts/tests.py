@@ -230,3 +230,30 @@ class AuthAPITests(APITestCase):
         user_admin = django_admin.site._registry[User]
         with self.assertRaises(PermissionDenied):
             user_admin.promote_to_organizer(request, User.objects.filter(pk=staff_user.pk))
+
+    def test_admin_autocomplete_scoped_for_non_admin_staff(self):
+        from django.contrib.auth.models import Permission
+
+        User.objects.create_user(
+            email="secret_attendee@example.com",
+            username="secret_att",
+            password="StrongPassword!123",
+        )
+        staff_user = User.objects.create_user(
+            email="staff_auto@example.com",
+            username="staff_auto",
+            password="StrongPassword!123",
+            is_staff=True,
+        )
+        staff_user.user_permissions.add(
+            Permission.objects.get(codename="view_event"),
+            Permission.objects.get(codename="change_event"),
+            Permission.objects.get(codename="view_user"),
+        )
+        self.client.force_login(staff_user)
+        res = self.client.get(
+            "/admin/autocomplete/?app_label=events&model_name=event&field_name=organizer&term=example.com"
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertNotContains(res, "secret_attendee@example.com")
+        self.assertContains(res, "staff_auto@example.com")

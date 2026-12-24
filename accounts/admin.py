@@ -76,7 +76,7 @@ class UserAdmin(BaseUserAdmin):
     )
 
     def get_queryset(self, request):
-        return (
+        qs = (
             super()
             .get_queryset(request)
             .annotate(
@@ -88,6 +88,16 @@ class UserAdmin(BaseUserAdmin):
                 ),
             )
         )
+        # Prevent non-admin staff from enumerating other users' emails via list or autocomplete.
+        if request.user.is_superuser or getattr(request.user, "is_admin_role", False):
+            return qs
+        return qs.filter(pk=request.user.pk)
+
+    def get_search_results(self, request, queryset, search_term):
+        queryset, use_distinct = super().get_search_results(request, queryset, search_term)
+        if not (request.user.is_superuser or getattr(request.user, "is_admin_role", False)):
+            queryset = queryset.filter(pk=request.user.pk)
+        return queryset, use_distinct
 
     @admin.display(description="Name")
     def full_name_display(self, obj) -> str:

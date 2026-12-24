@@ -181,6 +181,21 @@ class EventWriteSerializer(serializers.ModelSerializer):
                     f"registration count ({confirmed})."
                 )
 
+        # Enforce safe event lifecycle status transitions
+        if instance is not None and "status" in attrs:
+            new_status = attrs["status"]
+            if instance.status == Event.Status.COMPLETED and new_status != Event.Status.COMPLETED:
+                errors["status"] = "Completed events cannot be reopened or changed to another status."
+            elif (
+                instance.status == Event.Status.PUBLISHED
+                and new_status == Event.Status.DRAFT
+                and instance.confirmed_registrations_count > 0
+            ):
+                errors["status"] = (
+                    "Published events with confirmed registrations cannot be reverted to draft. "
+                    "Cancel the event instead."
+                )
+
         if errors:
             raise serializers.ValidationError(errors)
 

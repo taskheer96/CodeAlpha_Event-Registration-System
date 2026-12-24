@@ -99,6 +99,38 @@ class EventAdmin(admin.ModelAdmin):
             obj.organizer = request.user
         super().save_model(request, obj, form, change)
 
+    def get_fieldsets(self, request, obj=None):
+        if obj is None:
+            # Hide computed statistics and audit fields on the unsaved Add Event form
+            return (
+                (
+                    "Event Details",
+                    {
+                        "fields": (
+                            "title",
+                            "description",
+                            "category",
+                            "status",
+                            "organizer",
+                        )
+                    },
+                ),
+                (
+                    "Location & Schedule",
+                    {
+                        "fields": (
+                            "venue",
+                            "location",
+                            "start_datetime",
+                            "end_datetime",
+                            "registration_deadline",
+                        )
+                    },
+                ),
+                ("Capacity", {"fields": ("capacity",)}),
+            )
+        return super().get_fieldsets(request, obj)
+
     def get_readonly_fields(self, request, obj=None):
         readonly = list(super().get_readonly_fields(request, obj))
         if not (request.user.is_superuser or getattr(request.user, "is_admin_role", False)):
@@ -118,6 +150,8 @@ class EventAdmin(admin.ModelAdmin):
 
     @admin.display(description="Occupancy", ordering="_confirmed_registrations")
     def capacity_bar(self, obj):
+        if obj.pk is None or obj.capacity is None:
+            return "—"
         confirmed = obj.confirmed_registrations_count
         capacity = obj.capacity or 1
         pct = min(100, round((confirmed / capacity) * 100))
@@ -136,11 +170,15 @@ class EventAdmin(admin.ModelAdmin):
         )
 
     @admin.display(description="Confirmed", ordering="_confirmed_registrations")
-    def confirmed_count_display(self, obj) -> int:
+    def confirmed_count_display(self, obj):
+        if obj.pk is None:
+            return "—"
         return obj.confirmed_registrations_count
 
     @admin.display(description="Seats Left")
-    def available_seats_display(self, obj) -> int:
+    def available_seats_display(self, obj):
+        if obj.pk is None or obj.capacity is None:
+            return "—"
         return obj.available_seats
 
     @admin.action(description="Publish selected draft events")
