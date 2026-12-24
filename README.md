@@ -2,7 +2,7 @@
 
 A production-grade, modular **Event Registration System** backend built with **Django 5.2**, **Django REST Framework**, **Simple JWT**, **drf-spectacular (OpenAPI/Swagger)**, and **PostgreSQL** (with SQLite as the default for zero-friction local development).
 
-Developed for the **CodeAlpha Backend Development Internship — Task 2**.
+
 
 ---
 
